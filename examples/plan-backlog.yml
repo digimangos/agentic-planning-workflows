@@ -1,0 +1,40 @@
+name: Plan Backlog
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Story issue number
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  plan:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.type.name == 'Story' && github.event.label.name == 'ready-for-planning')
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    uses: digimangos/shared-agentic-workflows-2/.github/workflows/plan-tasks.lock.yml@REPLACE_WITH_COMMIT_SHA
+    with:
+      issue_number: ${{ inputs.issue_number || format('{0}', github.event.issue.number) }}
+      repositories: ${{ vars.IMPLEMENTATION_REPOSITORIES || '[]' }}
+    secrets:
+      COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+      SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+
+  sync-story:
+    needs: plan
+    if: needs.plan.outputs.comment_id != ''
+    permissions:
+      issues: write
+    uses: digimangos/shared-agentic-workflows-2/.github/workflows/sync-story.yml@REPLACE_WITH_COMMIT_SHA
+    with:
+      issue_number: ${{ inputs.issue_number || format('{0}', github.event.issue.number) }}
+      after_planning: true

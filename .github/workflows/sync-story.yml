@@ -1,0 +1,63 @@
+name: Sync Story readiness
+on:
+  workflow_call:
+    inputs:
+      issue_number:
+        description: Story after planning, or Task after clarification
+        type: string
+        required: true
+      after_planning:
+        description: Set Task type on newly linked, untyped Tasks
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reconcile the Story and its sub-issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue_number }}
+          AFTER_PLANNING: ${{ inputs.after_planning }}
+        run: |
+          [[ "$ISSUE" =~ ^[1-9][0-9]{0,9}$ ]] || { echo "::error::Invalid issue number"; exit 1; }
+          base="repos/$GITHUB_REPOSITORY/issues"
+          issue="$(gh api "$base/$ISSUE")"
+          if [[ "$AFTER_PLANNING" == true ]]; then
+            story="$issue"
+          else
+            jq -e '.type.name == "Task"' <<<"$issue" >/dev/null || exit 0
+            # shellcheck disable=SC2016 # GraphQL variables, not shell variables.
+            parent="$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F repo="${GITHUB_REPOSITORY#*/}" -F number="$ISSUE" -f query='
+              query($owner: String!, $repo: String!, $number: Int!) {
+                repository(owner: $owner, name: $repo) {
+                  issue(number: $number) { parent { number repository { nameWithOwner } } }
+                }
+              }
+            ' --jq '.data.repository.issue.parent')"
+            number="$(jq -r --arg repo "$GITHUB_REPOSITORY" 'select(.repository.nameWithOwner == $repo) | .number' <<<"$parent")"
+            [[ -n "$number" ]] || exit 0
+            story="$(gh api "$base/$number")"
+          fi
+          jq -e --arg api "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY" '
+            .type.name == "Story" and .state == "open" and .repository_url == $api
+          ' <<<"$story" >/dev/null || exit 0
+          number="$(jq -r '.number' <<<"$story")"
+          children="$(gh api --paginate --slurp "$base/$number/sub_issues?per_page=100" | jq -c 'add // []')"
+          if [[ "$AFTER_PLANNING" == true ]]; then
+            while IFS= read -r task; do
+              gh api -X PATCH "$base/$task" -f type=Task --silent
+            done < <(jq -r --arg api "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY" '
+              .[] | select(.repository_url == $api and .type == null and (.title | startswith("[Task] "))) | .number
+            ' <<<"$children")
+          fi
+          if jq -e 'any(.labels[]; .name | IN("awaiting-clarification", "ready-for-planning", "ready-for-implementation"))' <<<"$story" >/dev/null ||
+             jq -e 'length == 0 or any(.[]; .state == "open" and any(.labels[]; .name == "awaiting-clarification"))' <<<"$children" >/dev/null; then
+            exit 0
+          fi
+          gh api "$base/$number/labels" -f 'labels[]=ready-for-implementation' --silent

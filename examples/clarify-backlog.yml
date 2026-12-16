@@ -1,0 +1,69 @@
+name: Clarify Backlog
+on:
+  issues:
+    types: [opened, labeled, unlabeled]
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  clarify:
+    if: >-
+      (github.event_name == 'issues' && github.event.action == 'opened' &&
+       github.event.issue.type.name == 'Story' &&
+       !contains(github.event.issue.labels.*.name, 'awaiting-clarification')) ||
+      ((github.event.issue.type.name == 'Story' || github.event.issue.type.name == 'Task') &&
+       ((github.event_name == 'issues' && github.event.action == 'labeled' &&
+         github.event.label.name == 'awaiting-clarification') ||
+        (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+         github.event.comment.user.type == 'User' &&
+         contains(github.event.issue.labels.*.name, 'awaiting-clarification'))))
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      pull-requests: write
+    uses: digimangos/shared-agentic-workflows-2/.github/workflows/clarify-issues.lock.yml@REPLACE_WITH_COMMIT_SHA
+    with:
+      issue_number: ${{ format('{0}', github.event.issue.number) }}
+      repositories: ${{ vars.IMPLEMENTATION_REPOSITORIES || '[]' }}
+      technical_contact: ${{ vars.TECHNICAL_CONTACT }}
+    secrets:
+      COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+      SOURCE_READ_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+
+  start-planning:
+    needs: clarify
+    if: github.event.issue.type.name == 'Story' && !contains(github.event.issue.labels.*.name, 'ready-for-planning')
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      issues: read
+    steps:
+      - name: Dispatch planning if clarification finished
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          status="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq '
+            .state == "open" and any(.labels[]; .name == "ready-for-planning")
+            and all(.labels[]; .name != "awaiting-clarification")
+          ')"
+          if [[ "$status" == true ]]; then
+            gh workflow run plan-backlog.yml --repo "$GITHUB_REPOSITORY" --ref "$DEFAULT_BRANCH" -f issue_number="$ISSUE"
+          fi
+
+  sync-task:
+    needs: clarify
+    if: >-
+      !cancelled() && github.event.issue.type.name == 'Task' &&
+      (needs.clarify.result == 'success' ||
+       (github.event_name == 'issues' && github.event.action == 'unlabeled' &&
+        github.event.label.name == 'awaiting-clarification'))
+    permissions:
+      issues: write
+    uses: digimangos/shared-agentic-workflows-2/.github/workflows/sync-story.yml@REPLACE_WITH_COMMIT_SHA
+    with:
+      issue_number: ${{ format('{0}', github.event.issue.number) }}
