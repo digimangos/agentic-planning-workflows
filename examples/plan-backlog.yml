@@ -15,7 +15,9 @@ jobs:
   plan:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.issue.type.name == 'Story' && github.event.label.name == 'ready-for-planning')
+      ((github.event.issue.type.name == 'Story' ||
+        (!github.event.issue.type && startsWith(github.event.issue.title, '[Story] '))) &&
+       github.event.label.name == 'ready-for-planning')
     permissions:
       actions: read
       contents: read

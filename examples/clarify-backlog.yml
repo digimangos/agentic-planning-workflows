@@ -11,9 +11,12 @@ jobs:
   clarify:
     if: >-
       (github.event_name == 'issues' && github.event.action == 'opened' &&
-       github.event.issue.type.name == 'Story' &&
+       (github.event.issue.type.name == 'Story' ||
+        (!github.event.issue.type && startsWith(github.event.issue.title, '[Story] '))) &&
        !contains(github.event.issue.labels.*.name, 'awaiting-clarification')) ||
-      ((github.event.issue.type.name == 'Story' || github.event.issue.type.name == 'Task') &&
+      ((github.event.issue.type.name == 'Story' || github.event.issue.type.name == 'Task' ||
+        (!github.event.issue.type &&
+         (startsWith(github.event.issue.title, '[Story] ') || startsWith(github.event.issue.title, '[Task] ')))) &&
        ((github.event_name == 'issues' && github.event.action == 'labeled' &&
          github.event.label.name == 'awaiting-clarification') ||
         (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
@@ -35,7 +38,10 @@ jobs:
 
   start-planning:
     needs: clarify
-    if: github.event.issue.type.name == 'Story' && !contains(github.event.issue.labels.*.name, 'ready-for-planning')
+    if: >-
+      (github.event.issue.type.name == 'Story' ||
+       (!github.event.issue.type && startsWith(github.event.issue.title, '[Story] '))) &&
+      !contains(github.event.issue.labels.*.name, 'ready-for-planning')
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -58,7 +64,9 @@ jobs:
   sync-task:
     needs: clarify
     if: >-
-      !cancelled() && github.event.issue.type.name == 'Task' &&
+      !cancelled() &&
+      (github.event.issue.type.name == 'Task' ||
+       (!github.event.issue.type && startsWith(github.event.issue.title, '[Task] '))) &&
       (needs.clarify.result == 'success' ||
        (github.event_name == 'issues' && github.event.action == 'unlabeled' &&
         github.event.label.name == 'awaiting-clarification'))

@@ -44,11 +44,13 @@ jobs:
           ' <<<"$REPOSITORIES")"
           issue="$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE")"
           if ! jq -e --arg mode "$WORKFLOW" --argjson routes "$routes" '
+            (.type.name // (if (.title | startswith("[Story] ")) then "Story"
+              elif (.title | startswith("[Task] ")) then "Task" else "" end)) as $kind |
             .state == "open" and .pull_request == null and
-            (if $mode == "plan" then .type.name == "Story" and any(.labels[]; .name == "ready-for-planning")
+            (if $mode == "plan" then $kind == "Story" and any(.labels[]; .name == "ready-for-planning")
                and (($routes | length) == 0 or any(.labels[]; (.name | ascii_downcase) as $label |
                  $routes | map(ascii_downcase) | index($label) != null))
-             else .type.name == "Story" or .type.name == "Task" end)
+             else $kind == "Story" or $kind == "Task" end)
           ' <<<"$issue" >/dev/null; then
             echo "Issue #$ISSUE is not eligible."
             exit 0

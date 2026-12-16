@@ -25,7 +25,6 @@ def run(script, issue:, children: [], existing: [], routes: [], mode: "clarify",
         'api --paginate --slurp '*'/labels?per_page=100') printf '%s\\n' "$EXISTING" ;;
         'api --paginate --slurp '*'/sub_issues?per_page=100') printf '%s\\n' "$CHILDREN" ;;
         'api -X PATCH '*|'label create '*) printf '%s\\n' "$*" >>"$CALLS" ;;
-        'api '*'/issues/5 --jq .type.name') echo Story ;;
         'api '*'/issues/5/labels'*)
           printf '%s\\n' "$*" >>"$CALLS"
           if [[ "$*" == *'--input -'* ]]; then cat >>"$CALLS"; fi ;;
@@ -86,5 +85,8 @@ check(ok && calls.include?("/6 -f type=Task") && !calls.include?("ready-for-impl
       "An open blocker on a later page must prevent promotion")
 ok, calls, = run(sync, issue: story, children: [[task, blocked.merge(number: 7, state: "closed")]])
 check(ok && calls.include?("ready-for-implementation"), "A closed Task must not block promotion")
+ok, calls, = run(sync, issue: story.merge(type: nil, title: "[Story] Improve display"), children: [[task]])
+check(ok && calls.include?("ready-for-implementation") && !calls.include?("-f type=Task"),
+      "A personal backlog should promote prefixed Stories without setting issue types")
 
 puts "Workflow contract checks passed"

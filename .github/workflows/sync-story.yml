@@ -31,7 +31,8 @@ jobs:
           if [[ "$AFTER_PLANNING" == true ]]; then
             story="$issue"
           else
-            jq -e '.type.name == "Task"' <<<"$issue" >/dev/null || exit 0
+            jq -e '.type.name == "Task" or (.type == null and (.title | startswith("[Task] ")))' \
+              <<<"$issue" >/dev/null || exit 0
             # shellcheck disable=SC2016 # GraphQL variables, not shell variables.
             parent="$(gh api graphql -F owner="${GITHUB_REPOSITORY%/*}" -F repo="${GITHUB_REPOSITORY#*/}" -F number="$ISSUE" -f query='
               query($owner: String!, $repo: String!, $number: Int!) {
@@ -45,11 +46,12 @@ jobs:
             story="$(gh api "$base/$number")"
           fi
           jq -e --arg api "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY" '
-            .type.name == "Story" and .state == "open" and .repository_url == $api
+            (.type.name == "Story" or (.type == null and (.title | startswith("[Story] "))))
+            and .state == "open" and .repository_url == $api
           ' <<<"$story" >/dev/null || exit 0
           number="$(jq -r '.number' <<<"$story")"
           children="$(gh api --paginate --slurp "$base/$number/sub_issues?per_page=100" | jq -c 'add // []')"
-          if [[ "$AFTER_PLANNING" == true ]]; then
+          if [[ "$AFTER_PLANNING" == true ]] && jq -e '.type.name == "Story"' <<<"$story" >/dev/null; then
             while IFS= read -r task; do
               gh api -X PATCH "$base/$task" -f type=Task --silent
             done < <(jq -r --arg api "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY" '
