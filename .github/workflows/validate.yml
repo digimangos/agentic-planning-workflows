@@ -1,0 +1,37 @@
+name: Validate workflows
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install workflow tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-aw --pin v1.2.2
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >>"$GITHUB_PATH"
+      - name: Check generated workflows and caller examples
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          setup_sha=53d0749e19424a918acd82b4d140264ce48f2f14
+          gh aw compile clarify-issues plan-tasks --action-mode action \
+            --action-tag "$setup_sha" \
+            --actionlint --shellcheck --no-check-update
+          # gh-aw may repeat the resolved SHA as a display comment.
+          git diff --exit-code \
+            -I "^(        uses: |#   - )github/gh-aw-actions/setup@${setup_sha}( # ${setup_sha})?$" \
+            -- .github/workflows
+          actionlint .github/workflows/sync-story.yml .github/workflows/validate.yml examples/*.yml
+          ruby test/workflow_test.rb
