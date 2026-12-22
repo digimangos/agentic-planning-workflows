@@ -33,7 +33,7 @@ flowchart LR
 
 The workflows create the three lifecycle labels if missing without overwriting existing label settings. With configured implementation repositories, they also create each repository-name label in the **backlog**. Clarification assigns the matching labels to the Story; each planned Task gets one repository label. Only caller-configured repositories can be checked out; an issue or comment cannot add to that list. Names must be unique without the owner prefix, must fit GitHub's 50-character label limit, and cannot collide with lifecycle labels. Configure up to 20 repositories.
 
-**Private pilot:** This repository's private workflows can be called from eligible private repositories under the same owner after enabling Actions access. A private personal repository cannot be called directly from a different organisation. For a cross-owner pilot, mirror a reviewed version into a private repository owned by the caller's organisation, keeping the licence, and update the `uses:` paths. A public release can be called from other owners subject to their Actions policy.
+**Calling from other repositories:** The workflows are public, so a backlog repository under any owner can call them, subject to its Actions policy allowing public reusable workflows. Pin a reviewed commit SHA in `uses:` and update it deliberately. To run without calling this repository, copy the workflow sources, lock files, shared context and readiness helper from one reviewed commit into the backlog repository, keep the licence, and update the `uses:` paths to the local copies.
 
 ## Limits
 
