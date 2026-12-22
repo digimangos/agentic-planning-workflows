@@ -51,9 +51,14 @@ jobs:
           ' <<<"$story" >/dev/null || exit 0
           number="$(jq -r '.number' <<<"$story")"
           children="$(gh api --paginate --slurp "$base/$number/sub_issues?per_page=100" | jq -c 'add // []')"
-          if [[ "$AFTER_PLANNING" == true ]] && jq -e '.type.name == "Story"' <<<"$story" >/dev/null; then
+          if [[ "$AFTER_PLANNING" == true ]]; then
+            # An owner can define a Task type without a Story type, so try for prefixed Stories too.
+            # Personal repositories and owners without a Task type reject the update.
             while IFS= read -r task; do
-              gh api -X PATCH "$base/$task" -f type=Task --silent
+              if ! gh api -X PATCH "$base/$task" -f type=Task --silent; then
+                echo "::notice::Could not set the Task issue type on #$task; the repository owner may not define one."
+                break
+              fi
             done < <(jq -r --arg api "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY" '
               .[] | select(.repository_url == $api and .type == null and (.title | startswith("[Task] "))) | .number
             ' <<<"$children")

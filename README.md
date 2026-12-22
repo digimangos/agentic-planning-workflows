@@ -18,7 +18,7 @@ flowchart LR
 
 ## Install in a backlog repository
 
-1. Enable Actions. In an organisation backlog, make the GitHub issue types **Story** and **Task** available and set Story on parent issues. In a personal backlog without issue types, start parent issue titles with `[Story] `; generated Tasks use `[Task] `. Use a disposable backlog first.
+1. Enable Actions. In an organisation backlog, make the GitHub issue types **Story** and **Task** available and set Story on parent issues. In a personal backlog without issue types, start parent issue titles with `[Story] `; generated Tasks use `[Task] `. After planning, generated Tasks get the Task type whenever the owner defines it, even under a `[Story] `-prefixed parent. Use a disposable backlog first.
 2. Copy [`clarify-backlog.yml`](examples/clarify-backlog.yml) and [`plan-backlog.yml`](examples/plan-backlog.yml) to the backlog repository's `.github/workflows/`. Keep these filenames: the clarification example dispatches `plan-backlog.yml`. Replace every `REPLACE_WITH_COMMIT_SHA` with the same reviewed commit SHA from this repository.
 3. Configure the following Actions secrets and variables **in the caller**. Keep the permissions declared in the examples; the called workflows cannot elevate the caller's `GITHUB_TOKEN` permissions.
 
