@@ -17,14 +17,17 @@ def check(condition, message)
   abort(message) unless condition
 end
 
-def run(script, issue:, children: [], existing: [], routes: [], mode: "clarify", after_planning: true, output: [])
+def run(script, issue:, children: [], existing: [], routes: [], mode: "clarify", after_planning: true, output: [], reject_type: false)
   Dir.mktmpdir do |dir|
     File.write("#{dir}/gh", <<~BASH)
       #!/usr/bin/env bash
       case "$*" in
         'api --paginate --slurp '*'/labels?per_page=100') printf '%s\\n' "$EXISTING" ;;
         'api --paginate --slurp '*'/sub_issues?per_page=100') printf '%s\\n' "$CHILDREN" ;;
-        'api -X PATCH '*|'label create '*) printf '%s\\n' "$*" >>"$CALLS" ;;
+        'api -X PATCH '*)
+          printf '%s\\n' "$*" >>"$CALLS"
+          if [[ "$REJECT_TYPE" == true ]]; then echo 'HTTP 422: type not found' >&2; exit 1; fi ;;
+        'label create '*) printf '%s\\n' "$*" >>"$CALLS" ;;
         'api '*'/issues/5/labels'*)
           printf '%s\\n' "$*" >>"$CALLS"
           if [[ "$*" == *'--input -'* ]]; then cat >>"$CALLS"; fi ;;
@@ -39,7 +42,8 @@ def run(script, issue:, children: [], existing: [], routes: [], mode: "clarify",
       "ISSUE" => "5", "GITHUB_REPOSITORY" => "example/backlog", "GITHUB_API_URL" => "https://api.github.com",
       "REPOSITORIES" => JSON.generate(routes), "WORKFLOW" => mode, "AFTER_PLANNING" => after_planning.to_s,
       "CALLS" => "#{dir}/calls", "GITHUB_OUTPUT" => "#{dir}/output", "GH_AW_AGENT_OUTPUT" => "#{dir}/agent_output.json",
-      "FIXTURE" => JSON.generate(issue), "CHILDREN" => JSON.generate(children), "EXISTING" => JSON.generate([existing])
+      "FIXTURE" => JSON.generate(issue), "CHILDREN" => JSON.generate(children), "EXISTING" => JSON.generate([existing]),
+      "REJECT_TYPE" => reject_type.to_s
     }
     _, stderr, status = Open3.capture3(env, "bash", "-eo", "pipefail", "-c", script)
     calls = File.exist?(env["CALLS"]) ? File.read(env["CALLS"]) : ""
@@ -85,8 +89,12 @@ check(ok && calls.include?("/6 -f type=Task") && !calls.include?("ready-for-impl
       "An open blocker on a later page must prevent promotion")
 ok, calls, = run(sync, issue: story, children: [[task, blocked.merge(number: 7, state: "closed")]])
 check(ok && calls.include?("ready-for-implementation"), "A closed Task must not block promotion")
-ok, calls, = run(sync, issue: story.merge(type: nil, title: "[Story] Improve display"), children: [[task]])
-check(ok && calls.include?("ready-for-implementation") && !calls.include?("-f type=Task"),
-      "A personal backlog should promote prefixed Stories without setting issue types")
+prefixed = story.merge(type: nil, title: "[Story] Improve display")
+ok, calls, = run(sync, issue: prefixed, children: [[task]])
+check(ok && calls.include?("/6 -f type=Task") && calls.include?("ready-for-implementation"),
+      "Tasks under a prefixed Story should get the Task type where the owner defines one")
+ok, calls, = run(sync, issue: prefixed, children: [[task, task.merge(number: 8)]], reject_type: true)
+check(ok && calls.scan("-f type=Task").length == 1 && calls.include?("ready-for-implementation"),
+      "A backlog without a Task type should stop trying and still promote the Story")
 
 puts "Workflow contract checks passed"
