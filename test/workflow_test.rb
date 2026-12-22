@@ -1,3 +1,4 @@
+require "fileutils"
 require "json"
 require "open3"
 require "tmpdir"
@@ -96,5 +97,30 @@ check(ok && calls.include?("/6 -f type=Task") && calls.include?("ready-for-imple
 ok, calls, = run(sync, issue: prefixed, children: [[task, task.merge(number: 8)]], reject_type: true)
 check(ok && calls.scan("-f type=Task").length == 1 && calls.include?("ready-for-implementation"),
       "A backlog without a Task type should stop trying and still promote the Story")
+
+def check_skills(workflow, mode, installed)
+  Dir.mktmpdir do |dir|
+    installed.each do |path|
+      FileUtils.mkdir_p(File.join(dir, path))
+      File.write(File.join(dir, path, "SKILL.md"), "")
+    end
+    out, status = Open3.capture2e({ "GITHUB_WORKSPACE" => dir, "GITHUB_REPOSITORY" => "example/backlog", "WORKFLOW" => mode },
+                                  "bash", "-c", step(workflow, "agent", "Check required skills"))
+    [status.success?, out]
+  end
+end
+
+ok, out = check_skills(CLARIFY, "clarify", [])
+check(!ok && out.include?("github-issue-clarification") && out.include?("apm install"),
+      "Clarification must fail with install guidance when its skill is missing")
+ok, = check_skills(CLARIFY, "clarify", [".agents/skills/github-issue-clarification"])
+check(ok, "Clarification should accept a skill deployed by APM")
+ok, out = check_skills(PLAN, "plan", [".github/skills/github-backlog-planning"])
+check(!ok && out.include?("repository-understanding-and-adrs") && !out.include?("github-backlog-planning "),
+      "Planning must name only the missing skill")
+ok, = check_skills(PLAN, "plan", %w[.agents/skills/github-backlog-planning .github/skills/repository-understanding-and-adrs])
+check(ok, "Planning should accept skills in either Copilot skills directory")
+ok, = check_skills(CLARIFY, "clarify", [".claude/skills/github-issue-clarification"])
+check(!ok, "Skills only visible to Claude must not satisfy the Copilot workflows")
 
 puts "Workflow contract checks passed"
