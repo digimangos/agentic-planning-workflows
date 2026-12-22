@@ -1,0 +1,41 @@
+name: Code context
+description: >-
+  Shallow-clone read-only copies of the configured repositories, install a pinned
+  Graphify CLI where agents can run it, and build an offline code graph for each copy.
+inputs:
+  repositories:
+    description: JSON array of up to 20 owner/name repositories to clone
+    required: false
+    default: '[]'
+  token:
+    description: Token with Contents read access to private repositories; omit for public ones
+    required: false
+    default: ''
+  path:
+    description: Directory under the workspace that receives the copies and repositories.json
+    required: true
+  graphify-version:
+    description: Graphify (graphifyy) release to install; empty skips Graphify
+    required: false
+    default: '0.9.112'
+  build-graphs:
+    description: Build graphify-out/ in each copy with `graphify update` (offline, no LLM)
+    required: false
+    default: 'true'
+outputs:
+  graphify-bin:
+    description: Directory containing the graphify executable, also added to PATH
+    value: ${{ steps.context.outputs.graphify-bin }}
+runs:
+  using: composite
+  steps:
+    - name: Prepare code context
+      id: context
+      shell: bash
+      env:
+        REPOSITORIES: ${{ inputs.repositories }}
+        SOURCE_TOKEN: ${{ inputs.token }}
+        CONTEXT_PATH: ${{ inputs.path }}
+        GRAPHIFY_VERSION: ${{ inputs.graphify-version }}
+        BUILD_GRAPHS: ${{ inputs.build-graphs }}
+      run: bash "$GITHUB_ACTION_PATH/code-context.sh"
