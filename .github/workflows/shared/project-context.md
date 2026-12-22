@@ -96,10 +96,12 @@ pre-agent-steps:
         exit 1
       fi
   - name: Prepare implementation repository context
-    uses: digimangos/agentic-planning-workflows/.github/actions/code-context@725dc5804d424721706350ff83c972e948d14603 # main
+    uses: digimangos/agentic-planning-workflows/.github/actions/code-context@061af596c460384afe4d7d51d9b87a42fa3b4b56 # main
     with:
       repositories: ${{ inputs.repositories }}
       token: ${{ secrets.SOURCE_READ_TOKEN }}
+      app-client-id: ${{ inputs.source_app_client_id }}
+      app-private-key: ${{ secrets.SOURCE_APP_PRIVATE_KEY }}
       path: .workflow-context
 safe-outputs:
   report-failure-as-issue: false
