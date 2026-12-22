@@ -11,6 +11,17 @@ inputs:
     description: Token with Contents read access to private repositories; omit for public ones
     required: false
     default: ''
+  app-client-id:
+    description: >-
+      Client ID of a GitHub App installed on the repositories with Contents read access.
+      With app-private-key, mints a short-lived token in place of `token`. All repositories
+      must share one owner.
+    required: false
+    default: ''
+  app-private-key:
+    description: Private key of the GitHub App named by app-client-id
+    required: false
+    default: ''
   path:
     description: Directory under the workspace that receives the copies and repositories.json
     required: true
@@ -29,12 +40,44 @@ outputs:
 runs:
   using: composite
   steps:
+    - name: Resolve GitHub App scope
+      id: app
+      if: inputs.app-client-id != '' || inputs.app-private-key != ''
+      shell: bash
+      env:
+        REPOSITORIES: ${{ inputs.repositories }}
+        APP_CLIENT_ID: ${{ inputs.app-client-id }}
+        APP_PRIVATE_KEY: ${{ inputs.app-private-key }}
+      run: |
+        if [[ -z "$APP_CLIENT_ID" || -z "$APP_PRIVATE_KEY" ]]; then
+          echo "::error::Set both the GitHub App client ID and private key, or neither."
+          exit 1
+        fi
+        scope="$(jq -cr '
+          if type == "array" then . else error("repositories must be a JSON array") end
+          | if length == 0 then empty
+            elif (map(split("/")[0] | ascii_downcase) | unique | length) == 1
+            then {owner: (.[0] | split("/")[0]), names: (map(split("/")[1]) | join(","))}
+            else error("A GitHub App token covers one owner; configure repositories from a single owner") end
+        ' <<<"$REPOSITORIES")" || exit 1
+        [[ -n "$scope" ]] || exit 0
+        jq -r '"owner=\(.owner)\nrepositories=\(.names)"' <<<"$scope" >>"$GITHUB_OUTPUT"
+    - name: Mint a read-only GitHub App token
+      id: app-token
+      if: steps.app.outputs.owner != ''
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ inputs.app-client-id }}
+        private-key: ${{ inputs.app-private-key }}
+        owner: ${{ steps.app.outputs.owner }}
+        repositories: ${{ steps.app.outputs.repositories }}
+        permission-contents: read
     - name: Prepare code context
       id: context
       shell: bash
       env:
         REPOSITORIES: ${{ inputs.repositories }}
-        SOURCE_TOKEN: ${{ inputs.token }}
+        SOURCE_TOKEN: ${{ steps.app-token.outputs.token || inputs.token }}
         CONTEXT_PATH: ${{ inputs.path }}
         GRAPHIFY_VERSION: ${{ inputs.graphify-version }}
         BUILD_GRAPHS: ${{ inputs.build-graphs }}

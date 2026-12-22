@@ -55,9 +55,12 @@ The workflows create the three lifecycle labels if missing without overwriting e
 - uses: digimangos/agentic-planning-workflows/.github/actions/code-context@<commit-sha>
   with:
     repositories: ${{ vars.IMPLEMENTATION_REPOSITORIES || '[]' }}
-    token: ${{ steps.token.outputs.token }}  # optional, for private repositories
+    app-client-id: ${{ vars.CONTEXT_APP_CLIENT_ID }}           # optional, for private repositories
+    app-private-key: ${{ secrets.CONTEXT_APP_PRIVATE_KEY }}
     path: .copilot-context
 ```
+
+For private repositories, either pass a read-only `token`, or pass a GitHub App's `app-client-id` and `app-private-key`. The App must be installed on the repositories with **Contents: Read-only**. The action then mints a short-lived token limited to the configured repositories, which must share one owner.
 
 Set `graphify-version: ''` to skip Graphify, or `build-graphs: 'false'` to install it without building graphs.
 
