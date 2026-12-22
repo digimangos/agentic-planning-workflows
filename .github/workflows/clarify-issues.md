@@ -10,6 +10,9 @@ on:
         description: JSON array of allowed implementation repositories (owner/name)
         type: string
         default: '[]'
+      source_app_client_id:
+        description: Optional client ID of a GitHub App with Contents read access to the implementation repositories
+        type: string
       technical_contact:
         description: Optional GitHub username for product decisions with technical implications
         type: string
@@ -17,6 +20,8 @@ on:
       COPILOT_GITHUB_TOKEN:
         required: true
       SOURCE_READ_TOKEN:
+        required: false
+      SOURCE_APP_PRIVATE_KEY:
         required: false
 concurrency:
   group: shared-clarify-${{ inputs.issue_number }}

@@ -38,6 +38,8 @@ Each skill must be at `.agents/skills/<name>/SKILL.md` or `.github/skills/<name>
 | --- | --- | --- |
 | `COPILOT_GITHUB_TOKEN` | Secret, required | Credential for the [Copilot engine](https://github.github.io/gh-aw/reference/engines/#github-copilot-default). |
 | `SOURCE_READ_TOKEN` | Secret, optional | Read-only GitHub token restricted to the configured private implementation repositories (`Contents: read`). Omit for local-only or public-only context. |
+| `CONTEXT_APP_CLIENT_ID` | Variable, optional | Client ID of a GitHub App installed on the private implementation repositories with **Contents: Read-only**. Use it with `CONTEXT_APP_PRIVATE_KEY` in place of `SOURCE_READ_TOKEN`; each run mints a short-lived token limited to the configured repositories, which must share one owner. The examples pass it as `source_app_client_id`. |
+| `CONTEXT_APP_PRIVATE_KEY` | Secret, optional | That GitHub App's private key, passed as `SOURCE_APP_PRIVATE_KEY`. |
 | `IMPLEMENTATION_REPOSITORIES` | Variable, optional | JSON array of exact `owner/repository` names, such as `["example/ABC-123","example/service"]`. Omit for a single repository that holds both backlog and code. |
 | `TECHNICAL_CONTACT` | Variable, optional | GitHub username, without `@`, for clarification questions that require an architectural decision. |
 
