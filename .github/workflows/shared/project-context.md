@@ -73,29 +73,34 @@ jobs:
           done < <(jq -r '.[]' <<<"$routes")
           echo 'eligible=true' >>"$GITHUB_OUTPUT"
 pre-agent-steps:
-  - name: Fetch configured implementation repositories
+  - name: Check required skills
     shell: bash
     env:
-      REPOSITORIES: ${{ inputs.repositories }}
-      SOURCE_TOKEN: ${{ secrets.SOURCE_READ_TOKEN }}
+      WORKFLOW: ${{ github.aw.import-inputs.mode }}
     run: |
-      context="$GITHUB_WORKSPACE/.workflow-context"
-      mkdir "$context"
-      jq -c . <<<"$REPOSITORIES" >"$context/repositories.json"
-      export GIT_TERMINAL_PROMPT=0
-      while IFS= read -r repository; do
-        if [[ -n "$SOURCE_TOKEN" ]]; then
-          auth="$(printf 'x-access-token:%s' "$SOURCE_TOKEN" | base64 -w0)"
-          echo "::add-mask::$auth"
-          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.https://github.com/.extraheader \
-            GIT_CONFIG_VALUE_0="Authorization: Basic $auth" \
-            git -c http.followRedirects=false clone --quiet --depth=1 --no-recurse-submodules --template= \
-              "https://github.com/$repository.git" "$context/${repository#*/}"
-        else
-          git -c http.followRedirects=false clone --quiet --depth=1 --no-recurse-submodules --template= \
-            "https://github.com/$repository.git" "$context/${repository#*/}"
-        fi
-      done < <(jq -r '.[]' <<<"$REPOSITORIES")
+      case "$WORKFLOW" in
+        clarify) required=(github-issue-clarification) ;;
+        plan) required=(github-backlog-planning repository-understanding-and-adrs) ;;
+        *) echo "::error::Unknown workflow mode $WORKFLOW"; exit 1 ;;
+      esac
+      missing=()
+      for skill in "${required[@]}"; do
+        found=false
+        for dir in .agents/skills .github/skills; do
+          if [[ -f "$GITHUB_WORKSPACE/$dir/$skill/SKILL.md" ]]; then found=true; break; fi
+        done
+        [[ "$found" == true ]] || missing+=("$skill")
+      done
+      if ((${#missing[@]})); then
+        echo "::error title=Required skills missing::$GITHUB_REPOSITORY does not contain ${missing[*]}. Install the digimangos/agent-skills skills with APM (apm install) and commit the deployed .agents/skills directory. See https://github.com/digimangos/agentic-planning-workflows#required-skills"
+        exit 1
+      fi
+  - name: Prepare implementation repository context
+    uses: digimangos/agentic-planning-workflows/.github/actions/code-context@725dc5804d424721706350ff83c972e948d14603 # main
+    with:
+      repositories: ${{ inputs.repositories }}
+      token: ${{ secrets.SOURCE_READ_TOKEN }}
+      path: .workflow-context
 safe-outputs:
   report-failure-as-issue: false
   allowed-github-references: [repo]
