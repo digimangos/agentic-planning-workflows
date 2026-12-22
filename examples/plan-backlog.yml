@@ -23,7 +23,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: digimangos/shared-agentic-workflows-2/.github/workflows/plan-tasks.lock.yml@REPLACE_WITH_COMMIT_SHA
+    uses: digimangos/agentic-planning-workflows/.github/workflows/plan-tasks.lock.yml@REPLACE_WITH_COMMIT_SHA
     with:
       issue_number: ${{ inputs.issue_number || format('{0}', github.event.issue.number) }}
       repositories: ${{ vars.IMPLEMENTATION_REPOSITORIES || '[]' }}
@@ -36,7 +36,7 @@ jobs:
     if: needs.plan.outputs.comment_id != ''
     permissions:
       issues: write
-    uses: digimangos/shared-agentic-workflows-2/.github/workflows/sync-story.yml@REPLACE_WITH_COMMIT_SHA
+    uses: digimangos/agentic-planning-workflows/.github/workflows/sync-story.yml@REPLACE_WITH_COMMIT_SHA
     with:
       issue_number: ${{ inputs.issue_number || format('{0}', github.event.issue.number) }}
       after_planning: true
