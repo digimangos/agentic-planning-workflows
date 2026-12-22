@@ -27,7 +27,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: write
-    uses: digimangos/shared-agentic-workflows-2/.github/workflows/clarify-issues.lock.yml@REPLACE_WITH_COMMIT_SHA
+    uses: digimangos/agentic-planning-workflows/.github/workflows/clarify-issues.lock.yml@REPLACE_WITH_COMMIT_SHA
     with:
       issue_number: ${{ format('{0}', github.event.issue.number) }}
       repositories: ${{ vars.IMPLEMENTATION_REPOSITORIES || '[]' }}
@@ -72,6 +72,6 @@ jobs:
         github.event.label.name == 'awaiting-clarification'))
     permissions:
       issues: write
-    uses: digimangos/shared-agentic-workflows-2/.github/workflows/sync-story.yml@REPLACE_WITH_COMMIT_SHA
+    uses: digimangos/agentic-planning-workflows/.github/workflows/sync-story.yml@REPLACE_WITH_COMMIT_SHA
     with:
       issue_number: ${{ format('{0}', github.event.issue.number) }}
